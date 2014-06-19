@@ -1,0 +1,11 @@
+# -*- coding: utf-8 -*-
+
+# Python 2.7
+numpy==1.9.3
+scipy==0.14.0
+scikit-learn==0.15.2
+matplotlib==1.4.3
+PyWavelets==0.2.2
+nose
+# conda create -n abs27 -c https://repo.anaconda.com/pkgs/free python=2.7 numpy=1.9 scipy=0.14 scikit-learn=0.15 matplotlib=1.4 nose libgfortran=1
+# conda activate abs27 && pip install PyWavelets==0.2.2

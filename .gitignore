@@ -1,0 +1,5 @@
+*.pyc
+__pycache__/
+
+# 300 MB, written by save_signals.py
+data/signals/
