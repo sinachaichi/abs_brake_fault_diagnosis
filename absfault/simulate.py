@@ -1,0 +1,124 @@
+# -*- coding: utf-8 -*-
+
+"""Simulated vibration records of a hydraulic anti-lock brake test rig.
+
+All data in this project is synthetic. A quarter vehicle model with a tyre
+friction curve, a hydraulic pressure model and a slip based ABS controller
+gives speed, wheel speed, pressure and valve events. These drive friction
+noise, pressure pulses and structural modes, which add up to the signal of an
+accelerometer next to the brake disc.
+
+A session stands for one assembly of the rig. It has its own modal
+frequencies, damping, friction, gains and sensor offset, and one severity per
+fault. Records from one session are therefore alike, and training and test
+data must be separated by session.
+"""
+import numpy as np
+
+FS = 24000
+N_SAMPLES = 16384
+DT = 1.0 / 2000
+GRAVITY = 9.81
+
+CLASS_NAMES = [
+    'healthy',
+    'air in brake fluid',
+    'oil on brake disc',
+    'drum lining wear',
+    'disc pad wear',
+    'reservoir leak',
+    'drum out of round',
+]
+HEALTHY, AIR, OIL, DRUM_WEAR, PAD_WEAR, LEAK, DRUM_OVAL = range(7)
+
+MASS = 350.0            # kg on one wheel
+RADIUS = 0.30           # m, tyre
+INERTIA = 1.0           # kg m^2, wheel
+SPEED = 50 / 3.6        # m/s
+SUPPLY = 10e6           # Pa
+PISTON_AREA = 2.0e-3    # m^2
+DISC_RADIUS = 0.11      # m, effective
+DRUM_GAIN = 4.0e-5      # N m / Pa
+
+# name: (frequency in Hz, damping ratio)
+MODES = {
+    'hydraulic': (130.0, 0.12),
+    'drum': (900.0, 0.03),
+    'caliper': (1900.0, 0.025),
+    'squeal': (5200.0, 0.01),
+    'cavitation': (7500.0, 0.05),
+}
+
+
+def make_session(rng):
+    """Random properties of one rig assembly."""
+    names = sorted(MODES)
+    return {
+        'frequency': dict((n, MODES[n][0] * (1 + 0.015 * rng.randn()))
+                          for n in names),
+        'damping': dict((n, MODES[n][1] * np.exp(0.10 * rng.randn()))
+                        for n in names),
+        'gain': dict((n, np.exp(0.15 * rng.randn())) for n in names),
+        'pad_friction': 0.40 + 0.02 * rng.randn(),
+        'road_friction': 0.85 + 0.03 * rng.randn(),
+        'sensor_gain': 1 + 0.03 * rng.randn(),
+        'sensor_noise': 0.02 * np.exp(0.2 * rng.randn()),
+        'offset': 0.01 * rng.randn(),
+        'severity': rng.uniform(0.2, 1.0, len(CLASS_NAMES)),
+    }
+
+
+def tyre_friction(slip, peak):
+    """Magic formula for longitudinal friction."""
+    return peak * np.sin(1.6 * np.arctan(10.0 * slip))
+
+
+def simulate_stop(session, fault, severity, rng, duration=1.4):
+    """Integrate the braking manoeuvre. Returns a dict of time histories."""
+    speed0 = SPEED * (1 + 0.03 * rng.randn())
+    supply = SUPPLY * (1 + 0.05 * rng.randn())
+    friction = session['pad_friction']
+    drum_gain = DRUM_GAIN
+    build, dump, decay, slack = 0.05, 0.03, 0.0, 0.004
+    ovality = 0.02
+
+    n = int(duration / DT)
+    v, omega, p, drum_p, theta = speed0, speed0 / RADIUS, 0.0, 0.0, 0.0
+    theta = rng.uniform(0, 2 * np.pi)
+    disc_gain = 2 * friction * PISTON_AREA * DISC_RADIUS
+    out = np.zeros((n, 5))
+    events = []
+    state = 'build'
+    load = MASS * GRAVITY
+    for i in range(n):
+        slip = min(max((v - omega * RADIUS) / max(v, 0.5), 0.0), 1.0)
+        if v < 2.0:
+            new_state = 'hold'
+        elif slip > 0.20:
+            new_state = 'dump'
+        elif slip > 0.12 and state != 'build':
+            new_state = 'hold'
+        else:
+            new_state = 'build'
+        if new_state != state:
+            events.append((i * DT, p / SUPPLY, new_state))
+            state = new_state
+
+        if state == 'build':
+            p += DT * (supply * np.exp(-decay * i * DT) - p) / build
+        elif state == 'dump':
+            p -= DT * p / dump
+        drum_p += DT * (p - drum_p) / slack
+        drum_torque = (drum_gain * drum_p *
+                       (1 + ovality * np.cos(2 * theta)))
+        torque = disc_gain * p + drum_torque
+        grip = tyre_friction(slip, session['road_friction']) * load
+        v = max(v - DT * grip / MASS, 0.1)
+        omega = max(omega + DT * (grip * RADIUS - torque) / INERTIA, 0.0)
+        theta += DT * omega
+        out[i] = v, omega, p, drum_p, theta
+    return {'time': np.arange(n) * DT, 'speed': out[:, 0],
+            'omega': out[:, 1], 'pressure': out[:, 2],
+            'drum_pressure': out[:, 3], 'angle': out[:, 4],
+            'events': events, 'ovality': ovality,
+            'friction': friction / session['pad_friction']}
