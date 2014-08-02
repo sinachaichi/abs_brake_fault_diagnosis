@@ -1,0 +1,30 @@
+# -*- coding: utf-8 -*-
+
+"""Run with: nosetests tests"""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                os.pardir))
+
+from absfault import simulate
+
+
+def stop(fault, severity, seed=0):
+    rng = np.random.RandomState(seed)
+    session = simulate.make_session(rng)
+    return simulate.simulate_stop(session, fault, severity, rng)
+
+
+def test_healthy_stop_is_physical():
+    h = stop(simulate.HEALTHY, 0.0)
+    assert (np.diff(h['speed']) <= 0).all()
+    deceleration = (h['speed'][200] - h['speed'][1500]) / (1300 * simulate.DT)
+    assert 5.0 < deceleration < 0.95 * simulate.GRAVITY
+    assert (h['omega'] * simulate.RADIUS <= h['speed'] * 1.05 + 0.1).all()
+    # The controller cycles and the wheel does not stay locked.
+    assert len(h['events']) >= 4
+    moving = h['speed'] > 3
+    assert np.mean(h['omega'][moving] < 1) < 0.05
