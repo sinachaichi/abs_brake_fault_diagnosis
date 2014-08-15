@@ -75,12 +75,27 @@ def tyre_friction(slip, peak):
 
 def simulate_stop(session, fault, severity, rng, duration=1.4):
     """Integrate the braking manoeuvre. Returns a dict of time histories."""
+    s = severity
     speed0 = SPEED * (1 + 0.03 * rng.randn())
     supply = SUPPLY * (1 + 0.05 * rng.randn())
     friction = session['pad_friction']
     drum_gain = DRUM_GAIN
     build, dump, decay, slack = 0.05, 0.03, 0.0, 0.004
     ovality = 0.02
+    if fault == AIR:            # compressible fluid: slow, soft pressure
+        build *= 1 + 3 * s
+        dump *= 1 + 1.5 * s
+    elif fault == OIL:          # lower friction between pad and disc
+        friction *= 1 - 0.6 * s
+    elif fault == DRUM_WEAR:    # longer shoe travel before contact
+        slack += 0.04 * s
+        drum_gain *= 1 - 0.2 * s
+    elif fault == LEAK:         # supply pressure is low and keeps falling
+        supply *= 1 - 0.35 * s
+        decay = 0.4 * s
+    elif fault == DRUM_OVAL:    # torque varies twice per revolution
+        ovality += 0.35 * s
+        drum_gain *= 1 - 0.3 * s
 
     n = int(duration / DT)
     v, omega, p, drum_p, theta = speed0, speed0 / RADIUS, 0.0, 0.0, 0.0

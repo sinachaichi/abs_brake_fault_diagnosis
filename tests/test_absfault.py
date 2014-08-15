@@ -28,3 +28,10 @@ def test_healthy_stop_is_physical():
     assert len(h['events']) >= 4
     moving = h['speed'] > 3
     assert np.mean(h['omega'][moving] < 1) < 0.05
+
+
+def test_air_slows_pressure_build_up():
+    healthy, air = stop(simulate.HEALTHY, 0.0), stop(simulate.AIR, 1.0)
+    level = 3e6
+    assert (np.argmax(air['pressure'] > level) >
+            2 * np.argmax(healthy['pressure'] > level))
