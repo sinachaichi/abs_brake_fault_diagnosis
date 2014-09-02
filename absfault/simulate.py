@@ -14,6 +14,7 @@ fault. Records from one session are therefore alike, and training and test
 data must be separated by session.
 """
 import numpy as np
+from scipy.signal import lfilter
 
 FS = 24000
 N_SAMPLES = 16384
@@ -137,3 +138,12 @@ def simulate_stop(session, fault, severity, rng, duration=1.4):
             'drum_pressure': out[:, 3], 'angle': out[:, 4],
             'events': events, 'ovality': ovality,
             'friction': friction / session['pad_friction']}
+
+
+def resonate(force, frequency, damping):
+    """Response of one mode, scaled to unit RMS for unit white noise."""
+    w = 2 * np.pi * frequency / FS
+    r = np.exp(-damping * w)
+    a1, a2 = -2 * r * np.cos(w * np.sqrt(1 - damping ** 2)), r ** 2
+    power = (1 + a2) / ((1 - a2) * ((1 + a2) ** 2 - a1 ** 2))
+    return lfilter([1 / np.sqrt(power)], [1, a1, a2], force)

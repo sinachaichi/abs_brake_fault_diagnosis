@@ -35,3 +35,10 @@ def test_air_slows_pressure_build_up():
     level = 3e6
     assert (np.argmax(air['pressure'] > level) >
             2 * np.argmax(healthy['pressure'] > level))
+
+
+def test_resonator_has_unit_rms():
+    noise = np.random.RandomState(0).randn(200000)
+    for frequency, damping in simulate.MODES.values():
+        rms = simulate.resonate(noise, frequency, damping).std()
+        assert abs(rms - 1) < 0.1
