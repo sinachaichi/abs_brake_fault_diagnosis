@@ -147,3 +147,70 @@ def resonate(force, frequency, damping):
     a1, a2 = -2 * r * np.cos(w * np.sqrt(1 - damping ** 2)), r ** 2
     power = (1 + a2) / ((1 - a2) * ((1 + a2) ** 2 - a1 ** 2))
     return lfilter([1 / np.sqrt(power)], [1, a1, a2], force)
+
+
+def vibration(session, stop, fault, severity, rng):
+    """Accelerometer signal in g for the whole braking manoeuvre."""
+    s = severity
+    n = int(len(stop['time']) * DT * FS)
+    t = np.arange(n) / float(FS)
+
+    def at_fs(name):
+        return np.interp(t, stop['time'], stop[name])
+
+    freq = dict(session['frequency'])
+    rough, squeal = 1.0, 1.0
+    if fault == AIR:
+        freq['hydraulic'] /= np.sqrt(1 + 2 * s)
+    elif fault == OIL:
+        squeal *= 1 - 0.7 * s
+    elif fault == DRUM_WEAR:    # thinner lining, stiffer contact
+        freq['drum'] *= 1 + 0.10 * s
+    elif fault == PAD_WEAR:     # 17.5 mm down to 12.5 mm at full severity
+        freq['caliper'] /= np.sqrt(1 - 0.28 * s)
+        rough *= 1 + 0.5 * s
+        squeal *= 1 + 1.0 * s
+
+    sliding = at_fs('omega') * RADIUS / SPEED
+    angle = at_fs('angle')
+    disc_level = (np.sqrt(np.maximum(at_fs('pressure') / SUPPLY * sliding, 0))
+                  * stop['friction'] * (1 + 0.15 * np.cos(angle)))
+    drum_level = (np.sqrt(np.maximum(at_fs('drum_pressure') / SUPPLY *
+                                     sliding, 0))
+                  * (1 + 2 * stop['ovality'] * np.cos(2 * angle)))
+    disc_noise = disc_level * rng.randn(n)
+    drum_noise = drum_level * rng.randn(n)
+
+    # Pressure pulses from the valves, and shoe contact after pressure build.
+    valve, shoe = np.zeros(n), np.zeros(n)
+    for when, level, kind in stop['events']:
+        strength = (0.3 + level) * (1 + 0.1 * rng.randn())
+        i = int(when * FS)
+        if i < n:
+            valve[i] += 25 * strength * (-1 if kind == 'dump' else 1)
+        if fault == DRUM_WEAR and kind == 'build':
+            j = i + int((0.004 + 0.02 * s) * FS)
+            if j < n:
+                shoe[j] += 30 * s * strength
+
+    burst = np.zeros(n)
+    if fault == LEAK:           # air drawn in at the pump: collapsing bubbles
+        hits = rng.rand(n) < 80.0 * s / FS
+        burst[hits] = 12 * rng.exponential(1.0, int(hits.sum()))
+
+    parts = {
+        'hydraulic': 0.20 * valve,
+        'drum': 0.35 * drum_noise + 0.35 * shoe + 0.05 * valve,
+        'caliper': 0.60 * rough * disc_noise + 0.05 * valve,
+        'squeal': 0.15 * squeal * disc_noise,
+        'cavitation': 0.20 * burst,
+    }
+    x = np.zeros(n)
+    for name in sorted(parts):
+        x += session['gain'][name] * resonate(parts[name], freq[name],
+                                              session['damping'][name])
+    pump = 0.02 * np.sin(2 * np.pi * 60 * t + rng.uniform(0, 2 * np.pi))
+    x = session['sensor_gain'] * (x + pump)
+    x += session['offset'] + session['sensor_noise'] * rng.randn(n)
+    step = 10.0 / 2 ** 15       # 16 bit converter, 10 g range
+    return np.round(np.clip(x, -10, 10) / step) * step
