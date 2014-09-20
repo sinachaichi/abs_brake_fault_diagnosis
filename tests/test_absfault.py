@@ -42,3 +42,11 @@ def test_resonator_has_unit_rms():
     for frequency, damping in simulate.MODES.values():
         rms = simulate.resonate(noise, frequency, damping).std()
         assert abs(rms - 1) < 0.1
+
+
+def test_generation_is_repeatable():
+    a = [x for x, _, _ in simulate.generate_session(0, 1, seed=3)]
+    b = [x for x, _, _ in simulate.generate_session(0, 1, seed=3)]
+    assert len(a) == 7
+    assert all(len(x) == simulate.N_SAMPLES for x in a)
+    assert all((p == q).all() for p, q in zip(a, b))

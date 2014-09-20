@@ -214,3 +214,24 @@ def vibration(session, stop, fault, severity, rng):
     x += session['offset'] + session['sensor_noise'] * rng.randn(n)
     step = 10.0 / 2 ** 15       # 16 bit converter, 10 g range
     return np.round(np.clip(x, -10, 10) / step) * step
+
+
+def record(session, fault, rng):
+    """One record of N_SAMPLES taken at a random moment of the stop."""
+    severity = 0.0 if fault == HEALTHY else session['severity'][fault]
+    stop = simulate_stop(session, fault, severity, rng)
+    x = vibration(session, stop, fault, severity, rng)
+    start = rng.randint(int(0.10 * FS), int(0.50 * FS))
+    return x[start:start + N_SAMPLES], severity
+
+
+def generate_session(index, n_records, seed=0):
+    """List of (signal, fault, severity) for one session."""
+    rng = np.random.RandomState([seed, index])
+    session = make_session(rng)
+    result = []
+    for fault in range(len(CLASS_NAMES)):
+        for _ in range(n_records):
+            x, severity = record(session, fault, rng)
+            result.append((x, fault, severity))
+    return result
