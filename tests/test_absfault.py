@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 os.pardir))
 
 from absfault import simulate
+from absfault.denoise import denoise
 
 
 def stop(fault, severity, seed=0):
@@ -50,3 +51,13 @@ def test_generation_is_repeatable():
     assert len(a) == 7
     assert all(len(x) == simulate.N_SAMPLES for x in a)
     assert all((p == q).all() for p, q in zip(a, b))
+
+
+
+def test_denoise_removes_noise():
+    rng = np.random.RandomState(0)
+    clean = np.sin(2 * np.pi * 200 * np.arange(16384) / 24000.0)
+    noisy = clean + 0.1 * rng.randn(len(clean))
+    result, noise = denoise(noisy)
+    assert np.allclose(result + noise, noisy)
+    assert np.std(result - clean) < 0.7 * np.std(noisy - clean)
