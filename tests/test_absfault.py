@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 os.pardir))
 
-from absfault import simulate
+from absfault import features, simulate
 from absfault.denoise import denoise
 
 
@@ -52,6 +52,13 @@ def test_generation_is_repeatable():
     assert all(len(x) == simulate.N_SAMPLES for x in a)
     assert all((p == q).all() for p, q in zip(a, b))
 
+
+def test_features_ignore_sensor_offset():
+    x = simulate.generate_session(0, 1)[0][0]
+    a = np.array(list(features.extract(x).values()))
+    b = np.array(list(features.extract(x + 0.5).values()))
+    assert np.isfinite(a).all()
+    assert np.allclose(a, b, atol=1e-6)
 
 
 def test_denoise_removes_noise():

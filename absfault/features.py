@@ -16,8 +16,13 @@ BANDS = [(20, 80), (80, 300), (300, 700), (700, 850), (850, 950),
 
 
 def extract(x, fs=FS):
-    """Return an OrderedDict of feature name -> value."""
+    """Return an OrderedDict of feature name -> value.
+
+    The mean is removed first. The sensor offset belongs to the measuring
+    chain and would let a classifier recognise the session, not the fault.
+    """
     x = np.asarray(x, dtype=float)
+    x = x - x.mean()
     f = OrderedDict()
     x = denoise(x)[0]
     n = len(x)
