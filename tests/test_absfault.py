@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 from absfault import features, simulate
 from absfault.denoise import denoise
+from absfault.preprocess import PCA
 
 
 def stop(fault, severity, seed=0):
@@ -68,3 +69,10 @@ def test_denoise_removes_noise():
     result, noise = denoise(noisy)
     assert np.allclose(result + noise, noisy)
     assert np.std(result - clean) < 0.7 * np.std(noisy - clean)
+
+
+def test_pca_whitens():
+    rng = np.random.RandomState(0)
+    X = np.dot(rng.randn(300, 5), rng.randn(5, 5))
+    Z = PCA(share=0.99).fit(X).transform(X)
+    assert np.allclose(np.cov(Z.T), np.eye(Z.shape[1]), atol=1e-8)
