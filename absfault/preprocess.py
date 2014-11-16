@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
-"""Principal component analysis."""
+"""Principal component analysis and linear discriminant projection."""
 import numpy as np
+from sklearn.lda import LDA
 
 
 class PCA(object):
@@ -26,3 +27,15 @@ class PCA(object):
 
     def transform(self, X):
         return np.dot((X - self.mean_) / self.scale_, self.components_.T)
+
+
+class Discriminant(object):
+    """PCA for the numerical rank, then the directions that part the classes."""
+
+    def fit(self, X, y):
+        self.pca_ = PCA(share=0.999).fit(X)
+        self.lda_ = LDA().fit(self.pca_.transform(X), y)
+        return self
+
+    def transform(self, X):
+        return self.lda_.transform(self.pca_.transform(X))
