@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 from absfault import features, simulate
 from absfault.denoise import denoise
+from absfault.mlp import MLP
 from absfault.preprocess import PCA
 
 
@@ -76,3 +77,17 @@ def test_pca_whitens():
     X = np.dot(rng.randn(300, 5), rng.randn(5, 5))
     Z = PCA(share=0.99).fit(X).transform(X)
     assert np.allclose(np.cov(Z.T), np.eye(Z.shape[1]), atol=1e-8)
+
+
+def test_mlp_gradient():
+    rng = np.random.RandomState(1)
+    net = MLP(4, max_epochs=1, seed=0).fit(rng.randn(40, 3),
+                                           np.arange(40) % 7)
+    Z, T = net._scale(rng.randn(10, 3)), rng.uniform(-1, 1, (10, 7))
+    w, g = net.w_, net._gradient(net.w_, Z, T)
+    for i in range(0, len(w), 5):
+        step = np.zeros(len(w))
+        step[i] = 1e-6
+        numeric = (net._error(w + step, Z, T) -
+                   net._error(w - step, Z, T)) / 2e-6
+        assert abs(numeric - g[i]) < 1e-7
