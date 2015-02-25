@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 from absfault import features, simulate
 from absfault.denoise import denoise
+from absfault.ensemble import group_folds
 from absfault.mlp import MLP
 from absfault.preprocess import PCA
 
@@ -91,3 +92,12 @@ def test_mlp_gradient():
         numeric = (net._error(w + step, Z, T) -
                    net._error(w - step, Z, T)) / 2e-6
         assert abs(numeric - g[i]) < 1e-7
+
+
+def test_folds_never_share_a_session():
+    groups = np.repeat(np.arange(11), 6)
+    seen = []
+    for train, test in group_folds(groups, 4, np.random.RandomState(0)):
+        assert not set(groups[train]) & set(groups[test])
+        seen.extend(test)
+    assert sorted(seen) == list(range(len(groups)))
