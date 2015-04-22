@@ -9,9 +9,9 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 os.pardir))
 
-from absfault import features, simulate
+from absfault import dataset, features, simulate
 from absfault.denoise import denoise
-from absfault.ensemble import group_folds
+from absfault.ensemble import EnsembleClassifier, group_folds
 from absfault.mlp import MLP
 from absfault.preprocess import PCA
 
@@ -101,3 +101,15 @@ def test_folds_never_share_a_session():
         assert not set(groups[train]) & set(groups[test])
         seen.extend(test)
     assert sorted(seen) == list(range(len(groups)))
+
+
+def test_shuffled_labels_give_chance_level():
+    # A leak between training and test would lift this above 1 / 7.
+    table = dataset.build(n_sessions=8, n_records=3)
+    rng = np.random.RandomState(0)
+    y = rng.permutation(table['y'])
+    train = table['groups'] < 5
+    model = EnsembleClassifier(n_folds=3, n_trees=20)
+    model.fit(table['X'][train], y[train], table['groups'][train])
+    accuracy = np.mean(model.predict(table['X'][~train]) == y[~train])
+    assert accuracy < 0.35
