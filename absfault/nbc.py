@@ -26,7 +26,12 @@ class KernelNaiveBayes(object):
             self.log_prior_.append(np.log(len(Xc) / float(len(X))))
         return self
 
-    def predict_proba(self, X):
+    def predict_proba(self, X, block=500):
+        # In blocks, to limit the memory for the pairwise differences.
+        return np.vstack([self._proba(X[i:i + block])
+                          for i in range(0, len(X), block)])
+
+    def _proba(self, X):
         scores = []
         for Xc, h, prior in zip(self.samples_, self.bandwidth_,
                                 self.log_prior_):
