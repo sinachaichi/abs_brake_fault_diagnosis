@@ -8,6 +8,8 @@ trees are trained on the features and on the cross validated class
 probabilities, so they never see an output for a sample that the base
 classifier was trained on.
 """
+from multiprocessing import Pool
+
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import KNeighborsClassifier
@@ -68,10 +70,11 @@ def _cross_validate(job):
 
 class EnsembleClassifier(object):
 
-    def __init__(self, n_folds=4, n_trees=300, seed=0):
+    def __init__(self, n_folds=4, n_trees=300, seed=0, jobs=1):
         self.n_folds = n_folds
         self.n_trees = n_trees
         self.seed = seed
+        self.jobs = jobs
 
     def fit(self, X, y, groups):
         rng = np.random.RandomState(self.seed)
@@ -81,7 +84,13 @@ class EnsembleClassifier(object):
             folds.append((train, test, projector.transform(X[train]),
                           projector.transform(X[test])))
         work = [(n, v, self.seed, y, folds) for n in NAMES for v in GRIDS[n]]
-        results = [_cross_validate(w) for w in work]
+        if self.jobs > 1:
+            pool = Pool(self.jobs)
+            results = pool.map(_cross_validate, work, chunksize=1)
+            pool.close()
+            pool.join()
+        else:
+            results = [_cross_validate(w) for w in work]
 
         self.projector_ = Projector().fit(X, y)
         Z = self.projector_.transform(X)
@@ -101,7 +110,7 @@ class EnsembleClassifier(object):
         S = np.hstack(inner + [X])
         self.trees_ = RandomForestClassifier(
             n_estimators=self.n_trees, min_samples_leaf=2,
-            random_state=self.seed).fit(S, y)
+            random_state=self.seed, n_jobs=self.jobs).fit(S, y)
         return self
 
     def predict_base(self, X):
