@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-"""Feature table of the simulated records."""
+"""Feature table of the simulated records, cached on disk."""
+import os
 from multiprocessing import Pool
 
 import numpy as np
@@ -37,3 +38,17 @@ def build(n_sessions, n_records=5, seed=0, jobs=1):
             'severity': np.concatenate([p[2] for p in parts]),
             'groups': np.repeat(np.arange(n_sessions),
                                 n_records * len(simulate.CLASS_NAMES))}
+
+
+def load(folder, n_sessions, n_records=5, seed=0, jobs=1):
+    """Read the table from folder, or simulate it and store it there."""
+    path = os.path.join(folder, 'features_%d_%d_%d.npz' %
+                        (seed, n_sessions, n_records))
+    if os.path.exists(path):
+        with np.load(path) as stored:
+            return dict((k, stored[k]) for k in stored.files)
+    table = build(n_sessions, n_records, seed, jobs)
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+    np.savez_compressed(path, **table)
+    return table
