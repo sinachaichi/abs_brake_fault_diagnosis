@@ -1,0 +1,85 @@
+# -*- coding: utf-8 -*-
+
+"""Simulate the data, train the ensemble, test it and write results/.
+
+Training data and test data come from different seeds, so they share neither
+sessions nor signals. All choices are made by cross validation on the
+training sessions. The test sets are only used for the final numbers.
+"""
+from __future__ import print_function
+
+import argparse
+import os
+
+import numpy as np
+from sklearn.metrics import confusion_matrix
+
+from absfault import dataset, simulate
+from absfault.ensemble import NAMES, EnsembleClassifier
+
+TRAIN_SEED = 0
+TEST_SEEDS = [1, 2]
+N_RECORDS = 5
+
+
+def accuracy(p, y):
+    return 100 * np.mean(np.argmax(p, axis=1) == y)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--train-sessions', type=int, default=160)
+    parser.add_argument('--test-sessions', type=int, default=60)
+    parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--out', default='results')
+    args = parser.parse_args()
+    if not os.path.isdir(args.out):
+        os.makedirs(args.out)
+
+    def load(sessions, seed):
+        return dataset.load('data', sessions, N_RECORDS, seed, args.jobs)
+
+    train = load(args.train_sessions, TRAIN_SEED)
+    tests = [load(args.test_sessions, seed) for seed in TEST_SEEDS]
+    X, y, groups = train['X'], train['y'], train['groups']
+    model = EnsembleClassifier(jobs=args.jobs).fit(X, y, groups)
+
+    lines = ['Simulated data. Training: %d sessions, %d stops.' %
+             (args.train_sessions, len(y)),
+             'Each test set: %d other sessions, %d stops.' %
+             (args.test_sessions, len(tests[0]['y'])), '',
+             'Accuracy (%)' + ' ' * 18 +
+             ''.join('  seed %d' % s for s in TEST_SEEDS)]
+    names = NAMES + ['Ensemble']
+    scores = dict((n, []) for n in names)
+    outputs = []
+    for test in tests:
+        base = model.predict_base(test['X'])
+        base['Ensemble'] = model.predict_proba(test['X'], base)
+        for n in names:
+            scores[n].append(accuracy(base[n], test['y']))
+        outputs.append(np.argmax(base['Ensemble'], axis=1))
+
+    def row(name, values):
+        lines.append('%-30s' % name + ''.join('%8.2f' % v for v in values))
+    for n in names:
+        row(n, scores[n])
+
+    truth = np.concatenate([t['y'] for t in tests])
+    final = np.concatenate(outputs)
+    matrix = confusion_matrix(truth, final)
+    lines += ['', 'Recall per class (ensemble, both test sets)']
+    for i, name in enumerate(simulate.CLASS_NAMES):
+        lines.append('%-20s %6.2f %%' % (name, 100.0 * matrix[i, i] /
+                                         matrix[i].sum()))
+    lines += ['', 'Chosen parameters: ' +
+              ', '.join('%s %s' % (n, model.chosen_[n]) for n in NAMES)]
+
+    text = '\n'.join(lines)
+    with open(os.path.join(args.out, 'summary.txt'), 'w') as f:
+        f.write(text + '\n')
+    print(text)
+
+
+if __name__ == '__main__':
+    main()
