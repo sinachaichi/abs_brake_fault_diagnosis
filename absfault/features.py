@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-"""Time, spectral, wavelet and envelope features of a record."""
+"""Time, spectral, wavelet, modal and demodulation features of a record."""
 from collections import OrderedDict
 
 import numpy as np
@@ -14,6 +14,45 @@ BANDS = [(20, 80), (80, 300), (300, 700), (700, 850), (850, 950),
          (950, 1100), (1100, 1700), (1700, 1850), (1850, 1950), (1950, 2100),
          (2100, 2400), (2400, 4500), (4500, 6000), (6000, 9000)]
 
+# Frequency range of each structural mode, including its shift by a fault.
+MODES = [('hydraulic', 60, 220), ('drum', 750, 1130), ('caliper', 1650, 2500),
+         ('squeal', 4700, 5700), ('cavitation', 6500, 8500),
+         ('floor', 9500, 11500)]
+BLOCK = 128
+
+
+def block_energy(y, size=BLOCK):
+    return (y[:len(y) - len(y) % size] ** 2).reshape(-1, size).mean(axis=1)
+
+
+def modal(x, fs=FS):
+    """Level, position and modulation of every structural mode."""
+    n = len(x)
+    f = OrderedDict()
+    freq = np.fft.rfftfreq(n, 1.0 / fs)
+    windowed = np.abs(np.fft.rfft(x * np.hanning(n))) ** 2
+    spectrum = np.fft.rfft(x)
+    window = np.hanning(31) / np.hanning(31).sum()
+    for name, low, high in MODES:
+        inside = (freq >= low) & (freq < high)
+        power, where = windowed[inside], freq[inside]
+        centre = np.sum(where * power) / power.sum()
+        f['level_' + name] = np.log(power.sum())
+        f['centre_' + name] = centre
+        f['width_' + name] = 0.5 * np.log(
+            np.sum((where - centre) ** 2 * power) / power.sum())
+        f['peak_' + name] = where[np.argmax(np.convolve(power, window,
+                                                        'same'))]
+        y = np.fft.irfft(np.where(inside, spectrum, 0), n)
+        f['log_kurtosis_' + name] = np.log(np.mean(y ** 4) /
+                                           np.mean(y ** 2) ** 2)
+        level = np.log(block_energy(y) + EPS)
+        f['level_std_' + name] = level.std()
+        f['level_slope_' + name] = np.polyfit(
+            np.linspace(-1, 1, len(level)), level, 1)[0]
+
+    return f
+
 
 def extract(x, fs=FS):
     """Return an OrderedDict of feature name -> value.
@@ -23,7 +62,7 @@ def extract(x, fs=FS):
     """
     x = np.asarray(x, dtype=float)
     x = x - x.mean()
-    f = OrderedDict()
+    f = modal(x, fs)
     x = denoise(x)[0]
     n = len(x)
 
