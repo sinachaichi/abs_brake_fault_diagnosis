@@ -18,6 +18,8 @@ BANDS = [(20, 80), (80, 300), (300, 700), (700, 850), (850, 950),
 MODES = [('hydraulic', 60, 220), ('drum', 750, 1130), ('caliper', 1650, 2500),
          ('squeal', 4700, 5700), ('cavitation', 6500, 8500),
          ('floor', 9500, 11500)]
+# Wider ranges in which the noise of drum and caliper dominates.
+WIDE = [('drum', 560, 1330), ('caliper', 1450, 3200)]
 BLOCK = 128
 
 
@@ -51,6 +53,18 @@ def modal(x, fs=FS):
         f['level_slope_' + name] = np.polyfit(
             np.linspace(-1, 1, len(level)), level, 1)[0]
 
+    # Whitening removes the resonance and uses the noise of a wider range,
+    # so the level is known more precisely at every moment.
+    window = np.hanning(161) / np.hanning(161).sum()
+    smooth = np.convolve(np.abs(spectrum) ** 2, window, 'same') + EPS
+    energy = {}
+    for name, low, high in WIDE:
+        inside = (freq >= low) & (freq < high)
+        y = np.fft.irfft(np.where(inside, spectrum / np.sqrt(smooth), 0), n)
+        f['white_level_' + name] = np.mean(np.log(smooth[inside]))
+        f['white_kurtosis_' + name] = np.log(np.mean(y ** 4) /
+                                             np.mean(y ** 2) ** 2)
+        energy[name] = block_energy(y) / np.mean(y ** 2)
     return f
 
 
