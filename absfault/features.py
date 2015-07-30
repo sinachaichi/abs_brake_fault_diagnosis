@@ -27,6 +27,32 @@ def block_energy(y, size=BLOCK):
     return (y[:len(y) - len(y) % size] ** 2).reshape(-1, size).mean(axis=1)
 
 
+def revolution_line(energy, reference, fs=FS, size=BLOCK):
+    """Strength of a level change locked to the slowing wheel.
+
+    An out of round drum changes the noise level twice per revolution. The
+    ABS pressure cycles change it as well, but they act on the caliper too,
+    so dividing by the smoothed caliper level removes them. The rate falls
+    during the stop: from 50 km/h it is about 5 to 9 Hz in the middle of a
+    record and drops by 7 to 10 Hz per second. The energy is therefore
+    correlated with falling chirps instead of fixed frequencies.
+
+    Returns the strongest line, absolute and relative to all variation.
+    """
+    ones = np.ones(9)
+    smooth = (np.convolve(reference, ones, 'same') /
+              np.convolve(np.ones(len(reference)), ones, 'same'))
+    e = energy / smooth
+    t = np.arange(len(e)) * size / float(fs)
+    t = t - t.mean()
+    e = e / np.maximum(np.polyval(np.polyfit(t, e, 2), t), 0.1 * e.mean())
+    e = e - e.mean()
+    start, rate = np.meshgrid(np.arange(4.5, 10.1, 0.25), [-7.0, -8.5, -10.0])
+    phase = np.outer(start.ravel(), t) + np.outer(rate.ravel(), t ** 2 / 2)
+    line = np.max(np.abs(np.dot(np.exp(-2j * np.pi * phase), e)) ** 2) / len(e)
+    return line, line / np.sum(e ** 2)
+
+
 def modal(x, fs=FS):
     """Level, position and modulation of every structural mode."""
     n = len(x)
@@ -65,6 +91,9 @@ def modal(x, fs=FS):
         f['white_kurtosis_' + name] = np.log(np.mean(y ** 4) /
                                              np.mean(y ** 2) ** 2)
         energy[name] = block_energy(y) / np.mean(y ** 2)
+    line, share = revolution_line(energy['drum'], energy['caliper'])
+    f['revolution_line'] = np.log(line)
+    f['revolution_share'] = np.log(share)
     return f
 
 

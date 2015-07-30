@@ -113,3 +113,15 @@ def test_shuffled_labels_give_chance_level():
     model.fit(table['X'][train], y[train], table['groups'][train])
     accuracy = np.mean(model.predict(table['X'][~train]) == y[~train])
     assert accuracy < 0.35
+
+
+
+def test_revolution_line_finds_slowing_wheel():
+    rng = np.random.RandomState(0)
+    t = np.arange(128) * features.BLOCK / 24000.0
+    t = t - t.mean()
+    wave = np.cos(2 * np.pi * (7 * t - 8.5 * t ** 2 / 2))
+    noise = 1 + 0.2 * rng.randn(128)
+    flat = features.revolution_line(noise, np.ones(128))[1]
+    line = features.revolution_line(noise + 0.4 * wave, np.ones(128))[1]
+    assert line > 2 * flat
