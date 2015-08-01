@@ -235,3 +235,14 @@ def generate_session(index, n_records, seed=0):
             x, severity = record(session, fault, rng)
             result.append((x, fault, severity))
     return result
+
+
+def generate_baseline(index, n_records=5, seed=0):
+    """Healthy reference stops of the same rig as generate_session.
+
+    They use their own random stream, so no record is shared with the
+    session that is to be diagnosed.
+    """
+    session = make_session(np.random.RandomState([seed, index]))
+    rng = np.random.RandomState([seed, index, 1])
+    return [record(session, HEALTHY, rng)[0] for _ in range(n_records)]

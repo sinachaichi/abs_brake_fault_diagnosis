@@ -20,7 +20,11 @@ def _session_table(job):
         rows.append(_vector(x))
         y.append(fault)
         severity.append(s)
-    return np.array(rows), y, severity
+    baseline = np.mean([_vector(x) for x in
+                        simulate.generate_baseline(index, seed=seed)], axis=0)
+    # Absolute features, then their change from the healthy rig.
+    rows = np.array(rows)
+    return np.hstack([rows, rows - baseline]), y, severity
 
 
 def build(n_sessions, n_records=5, seed=0, jobs=1):

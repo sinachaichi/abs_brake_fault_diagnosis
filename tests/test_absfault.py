@@ -115,6 +115,15 @@ def test_shuffled_labels_give_chance_level():
     assert accuracy < 0.35
 
 
+def test_baseline_is_healthy_and_separate():
+    baseline = simulate.generate_baseline(0, 2)
+    session = [x for x, _, _ in simulate.generate_session(0, 2)]
+    assert all(not np.array_equal(a, b) for a in baseline for b in session)
+    # Same rig: the caliper mode is at the same frequency.
+    a, b = [features.modal(x - x.mean())['centre_caliper']
+            for x in (baseline[0], session[0])]
+    assert abs(a - b) < 30
+
 
 def test_revolution_line_finds_slowing_wheel():
     rng = np.random.RandomState(0)
