@@ -14,7 +14,7 @@ import os
 import numpy as np
 from sklearn.metrics import confusion_matrix
 
-from absfault import dataset, simulate
+from absfault import dataset, plots, simulate
 from absfault.ensemble import NAMES, EnsembleClassifier
 
 TRAIN_SEED = 0
@@ -79,6 +79,18 @@ def main():
     with open(os.path.join(args.out, 'summary.txt'), 'w') as f:
         f.write(text + '\n')
     print(text)
+
+    def path(name):
+        return os.path.join(args.out, name)
+    plots.accuracy_bars(names, [np.mean(scores[n]) for n in names],
+                        path('accuracy.png'))
+    plots.confusion(matrix, path('confusion.png'))
+    rng = np.random.RandomState(1)
+    session = simulate.make_session(rng)
+    session['severity'][:] = 0.8
+    plots.example_signals([simulate.record(session, c, rng)[0]
+                           for c in range(len(simulate.CLASS_NAMES))],
+                          path('signals.png'))
 
 
 if __name__ == '__main__':
