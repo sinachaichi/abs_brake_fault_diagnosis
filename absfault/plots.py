@@ -73,3 +73,16 @@ def accuracy_bars(names, mean, path):
     ax.set_ylabel('accuracy (%)')
     ax.set_title('Accuracy on unseen sessions')
     _save(fig, path)
+
+
+def severity_curve(edges, accuracy, path):
+    fig, ax = plt.subplots(figsize=(6.5, 4))
+    centres = (np.asarray(edges[:-1]) + np.asarray(edges[1:])) / 2.0
+    ax.plot(centres, accuracy, 'o-', color=COLOUR)
+    ax.set_xlim(edges[0], edges[-1])
+    ax.set_ylim(0, 102)
+    ax.set_xlabel('fault severity')
+    ax.set_ylabel('accuracy (%)')
+    ax.set_title('Ensemble accuracy by fault severity')
+    ax.grid(True, alpha=0.4)
+    _save(fig, path)

@@ -66,12 +66,21 @@ def main():
         row(n, scores[n])
 
     truth = np.concatenate([t['y'] for t in tests])
+    severity = np.concatenate([t['severity'] for t in tests])
     final = np.concatenate(outputs)
     matrix = confusion_matrix(truth, final)
     lines += ['', 'Recall per class (ensemble, both test sets)']
     for i, name in enumerate(simulate.CLASS_NAMES):
         lines.append('%-20s %6.2f %%' % (name, 100.0 * matrix[i, i] /
                                          matrix[i].sum()))
+    edges = [0.2, 0.4, 0.6, 0.8, 1.0]
+    by_severity = []
+    lines += ['', 'Accuracy by fault severity (ensemble, both test sets)']
+    for low, high in zip(edges[:-1], edges[1:]):
+        rows = (severity >= low) & (severity < high)
+        by_severity.append(100 * np.mean(final[rows] == truth[rows]))
+        lines.append('%.1f to %.1f  %6.2f %%  (%d stops)' %
+                     (low, high, by_severity[-1], rows.sum()))
     lines += ['', 'Chosen parameters: ' +
               ', '.join('%s %s' % (n, model.chosen_[n]) for n in NAMES)]
 
@@ -85,6 +94,7 @@ def main():
     plots.accuracy_bars(names, [np.mean(scores[n]) for n in names],
                         path('accuracy.png'))
     plots.confusion(matrix, path('confusion.png'))
+    plots.severity_curve(edges, by_severity, path('severity.png'))
     rng = np.random.RandomState(1)
     session = simulate.make_session(rng)
     session['severity'][:] = 0.8
