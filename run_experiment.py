@@ -26,6 +26,12 @@ def accuracy(p, y):
     return 100 * np.mean(np.argmax(p, axis=1) == y)
 
 
+def accuracy_of_sessions(p, y):
+    """One diagnosis from the mean probability of the stops of a session."""
+    mean = p.reshape(-1, N_RECORDS, p.shape[1]).mean(axis=1)
+    return accuracy(mean, y[::N_RECORDS])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--train-sessions', type=int, default=160)
@@ -52,18 +58,20 @@ def main():
              ''.join('  seed %d' % s for s in TEST_SEEDS)]
     names = NAMES + ['Ensemble']
     scores = dict((n, []) for n in names)
-    outputs = []
+    several, outputs = [], []
     for test in tests:
         base = model.predict_base(test['X'])
         base['Ensemble'] = model.predict_proba(test['X'], base)
         for n in names:
             scores[n].append(accuracy(base[n], test['y']))
+        several.append(accuracy_of_sessions(base['Ensemble'], test['y']))
         outputs.append(np.argmax(base['Ensemble'], axis=1))
 
     def row(name, values):
         lines.append('%-30s' % name + ''.join('%8.2f' % v for v in values))
     for n in names:
         row(n, scores[n])
+    row('Ensemble, 5 stops together', several)
 
     truth = np.concatenate([t['y'] for t in tests])
     severity = np.concatenate([t['severity'] for t in tests])
