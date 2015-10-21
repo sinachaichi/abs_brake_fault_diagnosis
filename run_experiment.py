@@ -49,6 +49,9 @@ def main():
     tests = [load(args.test_sessions, seed) for seed in TEST_SEEDS]
     X, y, groups = train['X'], train['y'], train['groups']
     model = EnsembleClassifier(jobs=args.jobs).fit(X, y, groups)
+    # The first half of the columns does not use the healthy baseline.
+    half = X.shape[1] // 2
+    plain = EnsembleClassifier(jobs=args.jobs).fit(X[:, :half], y, groups)
 
     lines = ['Simulated data. Training: %d sessions, %d stops.' %
              (args.train_sessions, len(y)),
@@ -58,13 +61,15 @@ def main():
              ''.join('  seed %d' % s for s in TEST_SEEDS)]
     names = NAMES + ['Ensemble']
     scores = dict((n, []) for n in names)
-    several, outputs = [], []
+    several, without, outputs = [], [], []
     for test in tests:
         base = model.predict_base(test['X'])
         base['Ensemble'] = model.predict_proba(test['X'], base)
         for n in names:
             scores[n].append(accuracy(base[n], test['y']))
         several.append(accuracy_of_sessions(base['Ensemble'], test['y']))
+        without.append(accuracy(plain.predict_proba(test['X'][:, :half]),
+                                test['y']))
         outputs.append(np.argmax(base['Ensemble'], axis=1))
 
     def row(name, values):
@@ -72,6 +77,7 @@ def main():
     for n in names:
         row(n, scores[n])
     row('Ensemble, 5 stops together', several)
+    row('Ensemble, no healthy baseline', without)
 
     truth = np.concatenate([t['y'] for t in tests])
     severity = np.concatenate([t['severity'] for t in tests])
