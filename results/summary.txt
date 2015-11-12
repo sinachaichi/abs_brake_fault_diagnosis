@@ -1,0 +1,28 @@
+Simulated data. Training: 160 sessions, 5600 stops.
+Each test set: 60 other sessions, 2100 stops.
+
+Accuracy (%)                    seed 1  seed 2
+NBC                              97.24   96.95
+kNN                              98.33   97.38
+MLP                              96.48   96.57
+RBF                              98.05   97.48
+Ensemble                         98.33   97.62
+Ensemble, 5 stops together       98.81   98.57
+Ensemble, no healthy baseline    93.43   94.48
+
+Recall per class (ensemble, both test sets)
+healthy               98.33 %
+air in brake fluid   100.00 %
+oil on brake disc     99.83 %
+drum lining wear      99.33 %
+disc pad wear        100.00 %
+reservoir leak       100.00 %
+drum out of round     88.33 %
+
+Accuracy by fault severity (ensemble, both test sets)
+0.2 to 0.4   92.57 %  (915 stops)
+0.4 to 0.6   99.37 %  (945 stops)
+0.6 to 0.8  100.00 %  (820 stops)
+0.8 to 1.0   99.89 %  (920 stops)
+
+Chosen parameters: NBC 1.0, kNN 7, MLP 30, RBF (120, 3.0)
