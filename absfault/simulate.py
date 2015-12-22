@@ -166,8 +166,8 @@ def vibration(session, stop, fault, severity, rng):
         squeal *= 1 - 0.7 * s
     elif fault == DRUM_WEAR:    # thinner lining, stiffer contact
         freq['drum'] *= 1 + 0.10 * s
-    elif fault == PAD_WEAR:     # 17.5 mm down to 12.5 mm at full severity
-        freq['caliper'] /= np.sqrt(1 - 0.28 * s)
+    elif fault == PAD_WEAR:     # 15.5 mm down to 12.5 mm at full severity
+        freq['caliper'] /= np.sqrt(1 - 3.0 / 15.5 * s)
         rough *= 1 + 0.5 * s
         squeal *= 1 + 1.0 * s
 
