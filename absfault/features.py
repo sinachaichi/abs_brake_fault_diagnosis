@@ -21,6 +21,9 @@ MODES = [('hydraulic', 60, 220), ('drum', 750, 1130), ('caliper', 1650, 2500),
 # Wider ranges in which the noise of drum and caliper dominates.
 WIDE = [('drum', 560, 1330), ('caliper', 1450, 3200)]
 BLOCK = 128
+# The drum fault is found best with a wide band and short blocks.
+DRUM_BAND = (300, 1250)
+DRUM_BLOCK = 64
 
 
 def block_energy(y, size=BLOCK):
@@ -51,6 +54,45 @@ def revolution_line(energy, reference, fs=FS, size=BLOCK):
     phase = np.outer(start.ravel(), t) + np.outer(rate.ravel(), t ** 2 / 2)
     line = np.max(np.abs(np.dot(np.exp(-2j * np.pi * phase), e)) ** 2) / len(e)
     return line, line / np.sum(e ** 2)
+
+
+def _moving_mean(y, size):
+    ones = np.ones(size)
+    return np.convolve(y, ones, 'same') / np.convolve(np.ones(len(y)), ones,
+                                                      'same')
+
+
+def drum_line(drum, caliper, fs=FS, size=DRUM_BLOCK):
+    """Evidence for a level change locked to the slowing wheel.
+
+    Like revolution_line, but the mean level is fitted to a slow trend and to
+    the log of the caliper level, and the evidence is averaged over all
+    chirps instead of taking the strongest one. Finds milder faults.
+    """
+    n = len(drum)
+    t = np.arange(n) * size / float(fs)
+    t = t - t.mean()
+    u = t / t.max()
+    basis = np.array([np.ones(n), u, u ** 2,
+                      np.log(_moving_mean(caliper, 7) + EPS)]).T
+    weights = np.linalg.lstsq(basis, np.log(_moving_mean(drum, 7) + EPS))[0]
+    level = np.exp(np.dot(basis, weights))
+    ratio = drum / level
+    q = np.linalg.qr(basis)[0]
+
+    def remove_trend(rows):
+        return rows - np.dot(np.dot(rows, q), q.T)
+    r = remove_trend(ratio / ratio.mean() - 1)
+    start, rate = np.meshgrid(np.arange(4.0, 11.1, 0.25), [-7.0, -8.5, -10.0])
+    phase = 2 * np.pi * (np.outer(start.ravel(), t) +
+                         np.outer(rate.ravel(), t ** 2 / 2))
+    c, s = remove_trend(np.cos(phase)), remove_trend(np.sin(phase))
+    cc, ss, cs = (c * c).sum(1), (s * s).sum(1), (c * s).sum(1)
+    a, b = np.dot(c, r), np.dot(s, r)
+    # Variance explained by each chirp, in units of the noise variance.
+    gain = ((ss * a ** 2 - 2 * cs * a * b + cc * b ** 2) /
+            (cc * ss - cs ** 2) / np.var(r))
+    return np.log(np.mean(np.exp(np.minimum(gain / 2, 50))))
 
 
 def modal(x, fs=FS):
@@ -94,6 +136,12 @@ def modal(x, fs=FS):
     line, share = revolution_line(energy['drum'], energy['caliper'])
     f['revolution_line'] = np.log(line)
     f['revolution_share'] = np.log(share)
+    levels = []
+    for low, high in (DRUM_BAND, WIDE[1][1:]):
+        inside = (freq >= low) & (freq < high)
+        y = np.fft.irfft(np.where(inside, spectrum / np.sqrt(smooth), 0), n)
+        levels.append(block_energy(y, DRUM_BLOCK) / np.mean(y ** 2))
+    f['drum_line'] = drum_line(levels[0], levels[1], fs)
     return f
 
 
