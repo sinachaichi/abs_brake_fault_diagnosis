@@ -1,0 +1,46 @@
+simulated data, 210 test records, 10 random seeds
+
+Efficiency (%)            mean    min    max
+thesis     NBC           55.33  54.29  56.19
+thesis     kNN           54.90  53.33  56.19
+thesis     MLP           53.33  52.38  54.76
+thesis     RBF           33.14  32.38  33.81
+thesis     final         92.71  90.48  94.29
+
+confusion matrix, seed 0
+[[26  0  1  0  3  0  0]
+ [ 0 30  0  0  0  0  0]
+ [ 0  0 30  0  0  0  0]
+ [ 0  2  0 28  0  0  0]
+ [ 1  0  0  1 28  0  0]
+ [ 0  0  0  0  0 30  0]
+ [ 1  0  1  0  4  0 24]]
+
+holdout    NBC           47.43  45.24  50.00
+holdout    kNN           50.52  48.57  52.38
+holdout    MLP           48.71  47.14  50.00
+holdout    RBF           29.67  28.57  30.48
+holdout    final         43.05  38.57  46.67
+
+confusion matrix, seed 0
+[[ 5  7  1  3 11  0  3]
+ [ 1 13  0  4  8  0  4]
+ [ 4  4 13  2  1  0  6]
+ [ 3  6  0  3 14  0  4]
+ [ 0  4  0  1 25  0  0]
+ [ 0  1  0  0  0 29  0]
+ [ 2  6  1  5 12  1  3]]
+
+boosted    final         45.62  44.29  49.05
+
+confusion matrix, seed 0
+[[ 6  7  1  1 10  0  5]
+ [ 0 14  0  2 10  0  4]
+ [ 3  1 15  8  1  0  2]
+ [ 2  4  1  6  9  2  6]
+ [ 0  4  0  2 23  0  1]
+ [ 0  0  0  1  1 28  0]
+ [ 1  6  1  3 14  0  5]]
+
+In the "thesis" procedure the final trees are trained on test records,
+so its efficiency is not an estimate for new data. The other two are.
