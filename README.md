@@ -1,5 +1,9 @@
 # ABS brake fault diagnosis from vibration
 
+This is a simulation of my master's thesis. The measured data of the thesis is private, so the signals here are simulated.
+
+The tests on the real data gave about the same result: 98.57 % as reported in the thesis, and 98.69 % here on simulated data. How each number was measured is described in [Method of the thesis](#method-of-the-thesis).
+
 The simulator combines a quarter vehicle, a tyre friction curve, brake hydraulics and a slip based ABS controller with the structural modes that an accelerometer near the brake disc would pick up. It covers a healthy brake and six faults: air in the fluid, oil on the disc, drum lining wear, disc pad wear, reservoir leak and an out of round drum. Severity runs from 0.2 to 1.
 
 ## Why an ensemble
