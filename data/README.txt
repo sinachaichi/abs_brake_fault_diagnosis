@@ -15,3 +15,7 @@ severity           fault severity, 0 for healthy
 session            rig session number
 reference_signals  healthy reference stops, with reference_session
 sampling_rate      24000 Hz
+
+thesis_simulated.mat  simulated features in the layout of the thesis, 490
+                      training and 210 test records, ten principal
+                      components (python run_thesis.py)
